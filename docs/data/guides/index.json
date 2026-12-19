@@ -1,0 +1,40 @@
+{
+ "videos": [
+  {
+   "id": "Kjs1VeHqedA",
+   "title": "1 分鐘看懂絕巴哈：和以前影片不同的地方",
+   "titleJa": "FF14　絶バハムート変更点",
+   "duty": "絕 巴哈姆特殲滅戰",
+   "playlist": "PL2Hitw4uipFQGxLqqfHSCxwRO5svpC7Q9",
+   "order": 1
+  },
+  {
+   "id": "daHMd0LEXjM",
+   "title": "絕巴哈 P1：雙塔尼亞階段",
+   "titleJa": "FF14　①絶バハムート　ずんだもんと学ぶ　　ツインタニアフェーズ",
+   "duty": "絕 巴哈姆特殲滅戰",
+   "order": 2
+  },
+  {
+   "id": "ovihrkgwGiA",
+   "title": "絕巴哈 P2：奈爾階段",
+   "titleJa": "FF14　②絶バハムート　音街ウナと学ぶ　ネールフェーズ",
+   "duty": "絕 巴哈姆特殲滅戰",
+   "order": 3
+  },
+  {
+   "id": "8GEvLbpiBI0",
+   "title": "絕巴哈 P3：至尊巴哈姆特前半",
+   "titleJa": "FF14　③絶バハムート　紲星あかりと学ぶ　　プライムフェーズ前半",
+   "duty": "絕 巴哈姆特殲滅戰",
+   "order": 4
+  },
+  {
+   "id": "95T0YrmHgK4",
+   "title": "絕巴哈 P3：至尊巴哈姆特後半",
+   "titleJa": "FF14　④絶バハムート　結月ゆかりと学ぶ　　プライムフェーズ後半",
+   "duty": "絕 巴哈姆特殲滅戰",
+   "order": 5
+  }
+ ]
+}

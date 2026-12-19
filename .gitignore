@@ -3,3 +3,5 @@ node_modules/
 .cache/
 .wrangler/
 .dev.vars
+/data/
+__pycache__/

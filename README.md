@@ -78,6 +78,8 @@ node scripts/scan.mjs --max-points 200          # 限制這次最多用多少 FF
 
 FFLogs 紀錄裡只有英文的技能名稱，會用 `docs/data/action-names.json` 換成中文：優先用繁中服官方譯名（thewakingsands/ffxiv-datamining-tc），繁中服資料查不到或還是加密佔位字串的，才用國服譯名轉繁體，並在名稱後面加「※」。繁中服或國服更新後重新產生：`npm run build:action-names`。
 
+攻略翻譯（`#/guides`）：把日文攻略影片畫面上的字卡翻成繁中，用 YouTube 嵌入播放器播放原影片，依播放時間顯示對應的翻譯，點任一句可跳到該時間。翻譯資料在 `docs/data/guides/<影片 id>.json`，影片清單在 `index.json`。製作流程（`scripts/video-subs/`）：用 yt-dlp 下載影片、ffmpeg 擷取字幕區域到 `data/<影片 id>/`（不進 git，影片不重新上傳）、`detect.py` 依畫面變化切出每張字卡的時間、`sheets.py` 拼成截圖表人工判讀翻譯，翻譯原稿存在 `scripts/video-subs/translations/`，再用 `build.py` 產生網頁用的 JSON。技能、狀態、NPC 名稱用繁中服官方譯名（對照 `glossary-ucob.json`）。
+
 本機開發：先把遠端資料匯出到本機 D1，再 `npm run dev`（API 在 8811、網頁在 8812，本機不快取）：
 
 ```bash
