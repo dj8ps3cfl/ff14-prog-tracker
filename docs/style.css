@@ -1322,6 +1322,39 @@ main.wrap {
   height: 100%;
   border: 0;
 }
+.guide-speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+.guide-speed-label {
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-speed-btn {
+  min-width: 52px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.guide-speed-btn:hover {
+  border-color: var(--border-strong);
+}
+.guide-speed-btn.active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-weight: 700;
+}
 .guide-now {
   min-height: 132px;
   padding: 16px 20px;

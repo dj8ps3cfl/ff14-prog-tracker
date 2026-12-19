@@ -7,6 +7,8 @@ const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padS
 const CRYSTAL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 9 12 23 5 9Z" fill="currentColor" /></svg>`;
 
 const POLL_MS = 200;
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const SPEED_KEY = "guides.playbackRate";
 let ytApi;
 let stopCurrent = () => {};
 
@@ -67,6 +69,10 @@ export async function renderGuidesPage(app, id, isCurrent) {
     <div class="guide-layout">
       <div class="guide-main">
         <div class="guide-player card"><div id="yt-player"></div></div>
+        <div class="guide-speed" role="group" aria-label="播放速度">
+          <span class="guide-speed-label">播放速度</span>
+          ${SPEEDS.map((r) => `<button type="button" class="guide-speed-btn" data-rate="${r}" aria-pressed="false">${r}x</button>`).join('')}
+        </div>
         <div class="guide-now card" id="guide-now" aria-live="polite"></div>
       </div>
       <aside class="guide-side card">
@@ -146,11 +152,41 @@ export async function renderGuidesPage(app, id, isCurrent) {
     });
   });
 
+  // 播放速度：記住上次選的速度；影片還沒開始播時 setPlaybackRate 可能被忽略，所以開始播放時再套一次
+  const speedBtns = [...app.querySelectorAll('.guide-speed-btn')];
+  let wantRate = Number(localStorage.getItem(SPEED_KEY)) || 1;
+  if (!SPEEDS.includes(wantRate)) wantRate = 1;
+  const markRate = (r) => speedBtns.forEach((b) => {
+    const on = Number(b.dataset.rate) === r;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const applyRate = () => {
+    if (player?.setPlaybackRate && player.getPlaybackRate?.() !== wantRate) player.setPlaybackRate(wantRate);
+  };
+  markRate(wantRate);
+  speedBtns.forEach((b) => b.addEventListener('click', () => {
+    wantRate = Number(b.dataset.rate);
+    localStorage.setItem(SPEED_KEY, String(wantRate));
+    markRate(wantRate);
+    applyRate();
+  }));
+
   const YT = await loadYouTubeApi();
   if (!isCurrent()) return;
   player = new YT.Player('yt-player', {
     videoId,
     playerVars: { rel: 0, playsinline: 1, cc_load_policy: 0 },
+    events: {
+      onReady: applyRate,
+      onStateChange: (e) => { if (e.data === YT.PlayerState.PLAYING) applyRate(); },
+      // 使用者從播放器齒輪改速度時，按鈕也跟著亮
+      onPlaybackRateChange: (e) => {
+        wantRate = e.data;
+        if (SPEEDS.includes(e.data)) localStorage.setItem(SPEED_KEY, String(e.data));
+        markRate(e.data);
+      },
+    },
   });
   const timer = setInterval(() => {
     if (!isCurrent() || !document.body.contains(now)) return stopCurrent();
