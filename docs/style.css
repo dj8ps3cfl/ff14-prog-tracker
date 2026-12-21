@@ -1483,3 +1483,98 @@ main.wrap {
     max-height: 60vh;
   }
 }
+
+/* ---------- 影片復盤 ---------- */
+
+.report-links {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.replay-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 24px 0 16px;
+}
+.report-links a {
+  margin-left: 0;
+}
+.replay-top .search-field input {
+  padding-left: 16px;
+}
+.replay-title {
+  margin: 0;
+  font-size: 22px;
+}
+.replay-top .note {
+  margin: 4px 0 0;
+}
+.replay-top .analyze-form {
+  flex: 1 1 360px;
+  max-width: 560px;
+  margin: 0;
+}
+.replay-sync {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  font-size: 14px;
+}
+.replay-status {
+  margin: 0;
+}
+.replay-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.guide-head.replay-row {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.replay-row select {
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.replay-pull {
+  padding: 10px;
+  border-radius: 10px;
+}
+.replay-pull + .replay-pull {
+  margin-top: 2px;
+}
+.replay-pull.active {
+  background: var(--gold-soft);
+}
+.replay-pull-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.replay-cause {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.replay-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.replay-jumps .t {
+  color: var(--muted);
+}
+.guide-speed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

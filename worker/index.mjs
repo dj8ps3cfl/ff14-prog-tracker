@@ -8,6 +8,7 @@
 //                                         角色在某副本的每一場 pull，依開打時間新到舊，每頁 100 筆
 //   GET /analyze?code=<report code>       團滅分析用：把 FFLogs 上這份 report 的場次與死亡紀錄原樣轉給網頁，
 //                                         分析在瀏覽器做（免費方案的 Worker 每次只有 10 毫秒 CPU，解析不了大 report）
+//   GET /video?id=<YouTube 影片 id>        影片復盤用：直播存檔的實際開播時間（不是直播的話是 null）
 import config from '../config/tracked.json';
 import { jobName, serverCode, serverName } from '../shared/codes.mjs';
 
@@ -301,6 +302,24 @@ async function bossHp(db, params, env) {
   return forward(await fflogsRequest(env, query, { code }));
 }
 
+// ---------- 影片復盤（YouTube） ----------
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// 直播存檔的 0:00 就是開播時間，網頁拿它跟 FFLogs 的絕對時間相減，就知道每場在影片的哪裡
+async function video(db, params, env) {
+  const id = params.get('id') ?? '';
+  if (!VIDEO_ID.test(id)) return json({ error: '影片 id 格式不對' }, 400);
+  if (!env.YOUTUBE_API_KEY) return json({ error: '伺服器還沒設定 YouTube 金鑰' }, 501);
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${id}`, {
+    headers: { 'X-Goog-Api-Key': env.YOUTUBE_API_KEY },
+  });
+  if (!res.ok) return json({ error: `YouTube 回應錯誤：HTTP ${res.status}` }, 502);
+  const item = (await res.json()).items?.[0];
+  if (!item) return json({ error: '找不到影片，可能是私人影片' }, 404);
+  return json({ actualStartTime: item.liveStreamingDetails?.actualStartTime ?? null });
+}
+
 const ROUTES = {
   '/analyze': analyze,
   '/boss-hp': bossHp,
@@ -308,6 +327,7 @@ const ROUTES = {
   '/search': search,
   '/player': player,
   '/pulls': pulls,
+  '/video': video,
 };
 
 // GitHub 自己的排程不準時（新 repo 常常完全不觸發），改由 Cloudflare Cron Trigger 每 30 分鐘

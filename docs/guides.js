@@ -18,7 +18,7 @@ async function loadJson(path) {
   return res.json();
 }
 
-function loadYouTubeApi() {
+export function loadYouTubeApi() {
   ytApi ??= new Promise((resolve) => {
     if (window.YT?.Player) return resolve(window.YT);
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);

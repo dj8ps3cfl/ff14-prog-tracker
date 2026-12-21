@@ -68,6 +68,7 @@ node scripts/scan.mjs --max-points 200          # 限制這次最多用多少 FF
 | `GET /encounters` | 追蹤中的副本清單 |
 | `GET /search?q=<名字開頭>` | 搜尋角色 |
 | `GET /player?name=<角色名>&server=<伺服器>` | 角色的各副本最佳進度、首次通關、每日進度、每個 P 的到達次數 |
+| `GET /video?id=<YouTube 影片 id>` | 直播存檔的實際開播時間（影片復盤用） |
 | `GET /pulls?player=<id>&encounter=<id>[&before=<上一頁的 next>]` | 角色在某副本的每一場 pull，依時間新到舊 |
 
 ## 網頁
@@ -77,6 +78,8 @@ node scripts/scan.mjs --max-points 200          # 限制這次最多用多少 FF
 團滅分析（`#/analyze`）：貼上 FFLogs report 網址後，Worker 的 `/analyze` 向 FFLogs 取回場次與死亡紀錄，分析在瀏覽器裡做（`docs/analysis.js`），依 Boss 分開統計。異聞迷宮這類整趟只算一個 encounter、沒有階段的副本，改用 FFLogs 的 `dungeonPulls` 把每場拆成「一王前小怪、一王、二王前小怪…」分段統計，並列出每隻王的每一次挑戰。`dungeonPulls` 沒有 Boss 血量，網頁會再呼叫 Worker 的 `/boss-hp`，取每次挑戰結束前打在王身上的傷害事件裡的剩餘血量（一份 report 約 3 點）。Worker 需要 `FFLOGS_CLIENT_ID`、`FFLOGS_CLIENT_SECRET` 兩個 secret（`npx wrangler secret put <名稱>`）。
 
 FFLogs 紀錄裡只有英文的技能名稱，會用 `docs/data/action-names.json` 換成中文：優先用繁中服官方譯名（thewakingsands/ffxiv-datamining-tc），繁中服資料查不到或還是加密佔位字串的，才用國服譯名轉繁體，並在名稱後面加「※」。繁中服或國服更新後重新產生：`npm run build:action-names`。
+
+影片復盤（`#/replay/<report code>`）：嵌入當天的 YouTube 實況存檔，從每一場直接跳到影片裡開打或團滅前幾秒的位置。FFLogs 每場都有絕對時間，只要知道影片 0:00 是幾點（網址裡的 `t0`，Unix 毫秒）就能算出全部場次，倒數和場間休息不影響。`t0` 優先用 YouTube Data API 的直播開始時間（Worker 的 `/video`，需要 secret `YOUTUBE_API_KEY`）；沒設定金鑰、或影片不是直播存檔時，把影片停在某一場剛開打的瞬間手動對一次。結果記在瀏覽器和網址裡。
 
 攻略翻譯（`#/guides`）：把日文攻略影片畫面上的字卡翻成繁中，用 YouTube 嵌入播放器播放原影片，依播放時間顯示對應的翻譯，點任一句可跳到該時間。翻譯資料在 `docs/data/guides/<影片 id>.json`，影片清單在 `index.json`。製作流程（`scripts/video-subs/`）：用 yt-dlp 下載影片、ffmpeg 擷取字幕區域到 `data/<影片 id>/`（不進 git，影片不重新上傳）、`detect.py` 依畫面變化切出每張字卡的時間、`sheets.py` 拼成截圖表人工判讀翻譯，翻譯原稿存在 `scripts/video-subs/translations/`，再用 `build.py` 產生網頁用的 JSON。技能、狀態、NPC 名稱用繁中服官方譯名（對照 `glossary-ucob.json`）。
 

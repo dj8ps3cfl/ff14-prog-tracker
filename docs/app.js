@@ -1,5 +1,6 @@
 // 開荒進度網頁：搜尋角色、角色頁（各副本進度、開荒曲線、每一場 pull）、團滅分析
-// 網址格式：#/ 首頁，#/p/<伺服器>/<角色名> 角色頁，#/analyze[/<report code>] 團滅分析，#/guides[/<影片 id>] 攻略翻譯
+// 網址格式：#/ 首頁，#/p/<伺服器>/<角色名> 角色頁，#/analyze[/<report code>] 團滅分析，#/guides[/<影片 id>] 攻略翻譯，
+// #/replay/<report code>[?v=<影片 id>&t0=<對齊時間>&fight=<場次>] 影片復盤
 import {
   CN_NAME_MARK,
   NON_DAMAGE_DEATH,
@@ -13,6 +14,7 @@ import {
   summarizeDungeonBoss,
 } from './analysis.js';
 import { renderGuidesPage } from './guides.js';
+import { renderReplayPage } from './replay.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const API_BASE = LOCAL ? 'http://127.0.0.1:8811' : 'https://ff14-prog-api.dj8ps3cfl.workers.dev';
@@ -563,21 +565,24 @@ function renderAnalyzePage(code, token) {
   else form.url.focus();
 }
 
+async function fetchReport(code) {
+  const body = await api(`/analyze?code=${code}`);
+  const report = body.data?.reportData?.report;
+  if (report) return report;
+  const reason = body.errors?.[0]?.message ?? '';
+  throw new Error(
+    /permission|private|exist/i.test(reason) || !reason
+      ? '找不到這份 report，可能是 private、已刪除，或網址打錯了'
+      : reason
+  );
+}
+
 async function runAnalysis(code, token) {
   const box = document.getElementById('analysis');
   box.innerHTML = '<p class="notice">向 FFLogs 讀取中…場次很多的 report 可能要十幾秒</p>';
   let report;
   try {
-    const body = await api(`/analyze?code=${code}`);
-    report = body.data?.reportData?.report;
-    if (!report) {
-      const reason = body.errors?.[0]?.message ?? '';
-      throw new Error(
-        /permission|private|exist/i.test(reason) || !reason
-          ? '找不到這份 report，可能是 private、已刪除，或網址打錯了'
-          : reason
-      );
-    }
+    report = await fetchReport(code);
   } catch (err) {
     if (token === renderToken) box.innerHTML = `<p class="notice error">${escapeHtml(err.message)}</p>`;
     return;
@@ -739,7 +744,10 @@ function analysisView(report, result) {
           <h2>${escapeHtml(report.title)}</h2>
           <p>${escapeHtml(report.zone?.name ?? '')} · ${fmtDate(report.startTime)}</p>
         </div>
-        <a href="${reportUrl(report.code)}" target="_blank" rel="noopener">在 FFLogs 開啟 ↗</a>
+        <div class="report-links">
+          <a href="#/replay/${report.code}">▶ 影片復盤</a>
+          <a href="${reportUrl(report.code)}" target="_blank" rel="noopener">在 FFLogs 開啟 ↗</a>
+        </div>
       </div>
       <div class="player-stats">
         <div class="stat"><b>${bosses.length}</b><span>Boss</span></div>
@@ -863,6 +871,7 @@ function pullCard(code, p) {
         </details>` : ''}
       <div class="enc-actions">
         <a href="${escapeHtml(fightUrl(code, p.id))}" target="_blank" rel="noopener">這場的死亡紀錄 ↗</a>
+        <a href="#/replay/${code}?fight=${p.id}">▶ 看影片</a>
       </div>
     </li>`;
 }
@@ -876,11 +885,16 @@ async function route() {
   window.scrollTo(0, 0);
   const analyzeMatch = location.hash.match(/^#\/analyze(?:\/([A-Za-z0-9]{16}))?$/);
   const guidesMatch = location.hash.match(/^#\/guides(?:\/([A-Za-z0-9_-]{11}))?$/);
-  const navActive = analyzeMatch ? 'analyze' : guidesMatch ? 'guides' : '';
+  const replayMatch = location.hash.match(/^#\/replay\/([A-Za-z0-9]{16})(?:\?(.*))?$/);
+  const navActive = analyzeMatch || replayMatch ? 'analyze' : guidesMatch ? 'guides' : '';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navActive));
   const match = location.hash.match(/^#\/p\/([^/]+)\/(.+)$/);
   if (guidesMatch) {
     await renderGuidesPage(app, guidesMatch[1], () => token === renderToken);
+  } else if (replayMatch) {
+    await renderReplayPage(app, replayMatch[1], replayMatch[2] ?? '', () => token === renderToken, {
+      fetchReport, loadActionNames, api, progressLabel, fmtDuration,
+    });
   } else if (analyzeMatch) {
     renderAnalyzePage(analyzeMatch[1], token);
   } else if (match) {
