@@ -1304,8 +1304,44 @@ main.wrap {
 main.wrap:has(.guide-layout) {
   max-width: var(--guide-max, 1640px);
 }
-.guide-size-label {
-  margin-left: 12px;
+.guide-player-wrap {
+  position: relative;
+}
+/* 影片右側的拖拉把手，放在影片和字卡列表之間的欄距裡 */
+.guide-resize {
+  position: absolute;
+  top: 0;
+  right: -16px;
+  bottom: 0;
+  width: 16px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.guide-resize::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 6px;
+  height: 56px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background 0.15s, height 0.15s;
+}
+.guide-resize:hover::after,
+.guide-resize:focus-visible::after,
+.guide-resizing .guide-resize::after {
+  height: 96px;
+  background: var(--gold);
+}
+/* 拖拉時 iframe 會吃掉滑鼠事件，先關掉 */
+.guide-resizing iframe {
+  pointer-events: none;
+}
+.guide-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 .guide-layout {
   display: grid;
@@ -1484,6 +1520,12 @@ main.wrap:has(.guide-layout) {
 @media (max-width: 900px) {
   .guide-layout {
     grid-template-columns: 1fr;
+  }
+  .guide-resize {
+    display: none;
+  }
+  main.wrap:has(.guide-layout) {
+    max-width: 1040px;
   }
   .guide-side {
     position: static;

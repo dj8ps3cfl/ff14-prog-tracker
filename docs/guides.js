@@ -9,14 +9,10 @@ const CRYSTAL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1
 const POLL_MS = 200;
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SPEED_KEY = "guides.playbackRate";
-// 影片大小：調整整個版面的最大寬度（右側字卡列表寬度固定，多出來的寬度都給影片）
-const SIZES = [
-  { key: 's', label: '小', max: '1040px' },
-  { key: 'm', label: '中', max: '1340px' },
-  { key: 'l', label: '大', max: '1640px' },
-  { key: 'xl', label: '滿版', max: 'none' },
-];
-const SIZE_KEY = 'guides.videoSize';
+// 影片大小：拖拉影片右側的把手調整影片寬度（右側字卡列表寬度固定）
+const WIDTH_KEY = 'guides.videoWidth';
+const DEFAULT_WIDTH = 1232;
+const MIN_WIDTH = 360;
 let ytApi;
 let stopCurrent = () => {};
 
@@ -76,12 +72,14 @@ export async function renderGuidesPage(app, id, isCurrent) {
       </nav>` : ''}
     <div class="guide-layout">
       <div class="guide-main">
-        <div class="guide-player card"><div id="yt-player"></div></div>
+        <div class="guide-player-wrap">
+          <div class="guide-player card"><div id="yt-player"></div></div>
+          <div class="guide-resize" role="separator" aria-orientation="vertical" aria-label="拖拉調整影片大小"
+            tabindex="0" title="拖拉調整影片大小（雙擊恢復預設，也可以用左右方向鍵）"></div>
+        </div>
         <div class="guide-speed" role="group" aria-label="播放速度">
           <span class="guide-speed-label">播放速度</span>
           ${SPEEDS.map((r) => `<button type="button" class="guide-speed-btn" data-rate="${r}" aria-pressed="false">${r}x</button>`).join('')}
-          <span class="guide-speed-label guide-size-label">影片大小</span>
-          ${SIZES.map((z) => `<button type="button" class="guide-speed-btn guide-size-btn" data-size="${z.key}" aria-pressed="false">${z.label}</button>`).join('')}
         </div>
         <div class="guide-now card" id="guide-now" aria-live="polite"></div>
       </div>
@@ -162,22 +160,7 @@ export async function renderGuidesPage(app, id, isCurrent) {
     });
   });
 
-  // 影片大小：記住上次選的大小
-  const sizeBtns = [...app.querySelectorAll('.guide-size-btn')];
-  const applySize = (key) => {
-    const z = SIZES.find((x) => x.key === key) ?? SIZES[2];
-    app.style.setProperty('--guide-max', z.max);
-    sizeBtns.forEach((b) => {
-      const on = b.dataset.size === z.key;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  };
-  applySize(localStorage.getItem(SIZE_KEY));
-  sizeBtns.forEach((b) => b.addEventListener('click', () => {
-    localStorage.setItem(SIZE_KEY, b.dataset.size);
-    applySize(b.dataset.size);
-  }));
+  setupResize(app);
 
   // 播放速度：記住上次選的速度；影片還沒開始播時 setPlaybackRate 可能被忽略，所以開始播放時再套一次
   const speedBtns = [...app.querySelectorAll('.guide-speed-btn')];
@@ -223,4 +206,59 @@ export async function renderGuidesPage(app, id, isCurrent) {
     clearInterval(timer);
     stopCurrent = () => {};
   };
+}
+
+// 影片寬度＝版面最大寬度扣掉左右留白、欄距和右側列表。版面置中，所以把手位置 x 對應的影片寬度是
+// 2 × (x − 左留白) − 視窗寬 + 其餘寬度；超過視窗能放的寬度就停在滿版。
+function setupResize(app) {
+  const handle = app.querySelector('.guide-resize');
+  const side = app.querySelector('.guide-side');
+  const layout = app.querySelector('.guide-layout');
+  if (!handle || !side || !layout) return;
+  const metrics = () => {
+    const cs = getComputedStyle(app);
+    const padL = parseFloat(cs.paddingLeft);
+    const extra = padL + parseFloat(cs.paddingRight) + parseFloat(getComputedStyle(layout).columnGap) + side.offsetWidth;
+    const vw = document.documentElement.clientWidth;
+    return { padL, extra, vw, max: Math.max(MIN_WIDTH, vw - extra) };
+  };
+  let width = Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_WIDTH;
+  const apply = (w, save) => {
+    width = Math.max(MIN_WIDTH, Math.round(w));
+    app.style.setProperty('--guide-max', `${width + metrics().extra}px`);
+    handle.setAttribute('aria-valuenow', String(width));
+    if (save) localStorage.setItem(WIDTH_KEY, String(width));
+  };
+  apply(width, false);
+
+  let dragging = false;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragging = true;
+    handle.setPointerCapture(e.pointerId);
+    app.classList.add('guide-resizing');
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const m = metrics();
+    apply(Math.min(m.max, 2 * (e.clientX - m.padL) - m.vw + m.extra), false);
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    app.classList.remove('guide-resizing');
+    apply(Math.min(width, metrics().max), true);
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', () => apply(DEFAULT_WIDTH, true));
+  handle.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 160 : 40;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const cur = Math.min(width, metrics().max);
+      apply(Math.min(metrics().max, cur + (e.key === 'ArrowRight' ? step : -step)), true);
+    }
+  });
 }
