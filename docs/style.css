@@ -1300,6 +1300,10 @@ main.wrap {
   gap: 6px;
   margin-bottom: 16px;
 }
+/* 攻略翻譯頁放寬版面，讓影片大一點（其他頁維持 1040px） */
+main.wrap:has(.guide-layout) {
+  max-width: 1640px;
+}
 .guide-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
