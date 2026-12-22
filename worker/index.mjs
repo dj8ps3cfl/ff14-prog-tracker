@@ -8,6 +8,8 @@
 //                                         角色在某副本的每一場 pull，依開打時間新到舊，每頁 100 筆
 //   GET /analyze?code=<report code>       團滅分析用：把 FFLogs 上這份 report 的場次與死亡紀錄原樣轉給網頁，
 //                                         分析在瀏覽器做（免費方案的 Worker 每次只有 10 毫秒 CPU，解析不了大 report）
+//   GET /deaths?code=<report code>&start=<開始時間>
+//                                         死亡紀錄的下一頁（FFLogs 的死亡表一次最多 200 筆）
 //   GET /phase-events?code=<report code>&a=<招式 id,...>[&start=<上一頁的 nextPageTimestamp>]
 //                                         FFLogs 沒判斷出階段時，網頁用這些招式的施法時間自己判斷
 //   GET /video?id=<YouTube 影片 id>        影片復盤用：直播存檔的實際開播時間（不是直播的話是 null）
@@ -322,6 +324,18 @@ async function video(db, params, env) {
   return json({ actualStartTime: item.liveStreamingDetails?.actualStartTime ?? null });
 }
 
+// FFLogs 的死亡表一次最多回傳 200 筆，網頁拿到滿 200 筆時從最後一場的開打時間再查下一頁
+async function deaths(db, params, env) {
+  const code = params.get('code') ?? '';
+  const start = params.get('start') ?? '';
+  if (!/^\d{1,12}$/.test(start)) return json({ error: 'start 格式不對' }, 400);
+  const refused = await analyzeGuard(code, env);
+  if (refused) return refused;
+  const query = `query ($code: String) { reportData { report(code: $code) {
+    table(dataType: Deaths, killType: Encounters, startTime: ${start}, endTime: 100000000000, translate: false) } } }`;
+  return forward(await fflogsRequest(env, query, { code }));
+}
+
 // 整份 report 裡敵人施放這幾招的紀錄，事件很少，一頁就夠（超過時網頁會用 nextPageTimestamp 再查）
 async function phaseEvents(db, params, env) {
   const code = params.get('code') ?? '';
@@ -347,6 +361,7 @@ const ROUTES = {
   '/pulls': pulls,
   '/video': video,
   '/phase-events': phaseEvents,
+  '/deaths': deaths,
 };
 
 // GitHub 自己的排程不準時（新 repo 常常完全不觸發），改由 Cloudflare Cron Trigger 每 30 分鐘

@@ -571,7 +571,7 @@ async function fetchReport(code) {
   const body = await api(`/analyze?code=${code}`);
   const report = body.data?.reportData?.report;
   if (report) {
-    await fixPhases(report);
+    await Promise.all([fixPhases(report), loadAllDeaths(report)]);
     return report;
   }
   const reason = body.errors?.[0]?.message ?? '';
@@ -580,6 +580,32 @@ async function fetchReport(code) {
       ? '找不到這份 report，可能是 private、已刪除，或網址打錯了'
       : reason
   );
+}
+
+// FFLogs 的死亡表一次最多 200 筆。滿 200 筆時，最後一場可能只拿到一部分，
+// 丟掉那場、從那場的開打時間再查下一頁，直到不滿 200 筆
+const DEATHS_PAGE = 200;
+async function loadAllDeaths(report) {
+  const entries = report.table?.data?.entries;
+  if (!entries || entries.length < DEATHS_PAGE) return;
+  const startOf = new Map(report.fights.map((f) => [f.id, f.startTime]));
+  let page = entries;
+  const all = [];
+  while (page.length >= DEATHS_PAGE) {
+    const firstFight = Math.min(...page.map((e) => e.fight));
+    const lastFight = Math.max(...page.map((e) => e.fight));
+    // 一場就超過 200 筆（不太可能）時沒辦法再分頁，就用這些
+    if (firstFight === lastFight || !startOf.has(lastFight)) break;
+    all.push(...page.filter((e) => e.fight < lastFight));
+    try {
+      const body = await api(`/deaths?code=${report.code}&start=${startOf.get(lastFight)}`);
+      page = body.data?.reportData?.report?.table?.data?.entries ?? [];
+    } catch {
+      return; // 下一頁查不到就維持原本的 200 筆
+    }
+  }
+  all.push(...page);
+  report.table.data.entries = all;
 }
 
 // FFLogs 沒判斷出階段的副本（例如繁中服的絕巴哈），用 Boss 招式的施法時間自己判斷。查不到就維持原樣
