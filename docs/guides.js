@@ -9,6 +9,14 @@ const CRYSTAL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1
 const POLL_MS = 200;
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SPEED_KEY = "guides.playbackRate";
+// 影片大小：調整整個版面的最大寬度（右側字卡列表寬度固定，多出來的寬度都給影片）
+const SIZES = [
+  { key: 's', label: '小', max: '1040px' },
+  { key: 'm', label: '中', max: '1340px' },
+  { key: 'l', label: '大', max: '1640px' },
+  { key: 'xl', label: '滿版', max: 'none' },
+];
+const SIZE_KEY = 'guides.videoSize';
 let ytApi;
 let stopCurrent = () => {};
 
@@ -72,6 +80,8 @@ export async function renderGuidesPage(app, id, isCurrent) {
         <div class="guide-speed" role="group" aria-label="播放速度">
           <span class="guide-speed-label">播放速度</span>
           ${SPEEDS.map((r) => `<button type="button" class="guide-speed-btn" data-rate="${r}" aria-pressed="false">${r}x</button>`).join('')}
+          <span class="guide-speed-label guide-size-label">影片大小</span>
+          ${SIZES.map((z) => `<button type="button" class="guide-speed-btn guide-size-btn" data-size="${z.key}" aria-pressed="false">${z.label}</button>`).join('')}
         </div>
         <div class="guide-now card" id="guide-now" aria-live="polite"></div>
       </div>
@@ -151,6 +161,23 @@ export async function renderGuidesPage(app, id, isCurrent) {
       }
     });
   });
+
+  // 影片大小：記住上次選的大小
+  const sizeBtns = [...app.querySelectorAll('.guide-size-btn')];
+  const applySize = (key) => {
+    const z = SIZES.find((x) => x.key === key) ?? SIZES[2];
+    app.style.setProperty('--guide-max', z.max);
+    sizeBtns.forEach((b) => {
+      const on = b.dataset.size === z.key;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  };
+  applySize(localStorage.getItem(SIZE_KEY));
+  sizeBtns.forEach((b) => b.addEventListener('click', () => {
+    localStorage.setItem(SIZE_KEY, b.dataset.size);
+    applySize(b.dataset.size);
+  }));
 
   // 播放速度：記住上次選的速度；影片還沒開始播時 setPlaybackRate 可能被忽略，所以開始播放時再套一次
   const speedBtns = [...app.querySelectorAll('.guide-speed-btn')];
