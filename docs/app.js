@@ -6,11 +6,13 @@ import {
   NON_DAMAGE_DEATH,
   analyzeReport,
   applyBossHp,
+  applyPhaseMarkers,
   bossHpSegment,
   countsAsKill,
   hasUntranslatedAbilities,
   parseReportCode,
   pendingBossHp,
+  phaseMarkerAbilities,
   summarizeDungeonBoss,
 } from './analysis.js';
 import { renderGuidesPage } from './guides.js';
@@ -568,13 +570,36 @@ function renderAnalyzePage(code, token) {
 async function fetchReport(code) {
   const body = await api(`/analyze?code=${code}`);
   const report = body.data?.reportData?.report;
-  if (report) return report;
+  if (report) {
+    await fixPhases(report);
+    return report;
+  }
   const reason = body.errors?.[0]?.message ?? '';
   throw new Error(
     /permission|private|exist/i.test(reason) || !reason
       ? '找不到這份 report，可能是 private、已刪除，或網址打錯了'
       : reason
   );
+}
+
+// FFLogs 沒判斷出階段的副本（例如繁中服的絕巴哈），用 Boss 招式的施法時間自己判斷。查不到就維持原樣
+async function fixPhases(report) {
+  const abilities = phaseMarkerAbilities(report);
+  if (!abilities.length) return;
+  try {
+    const events = [];
+    let start = 0;
+    do {
+      const body = await api(`/phase-events?code=${report.code}&a=${abilities.join(',')}${start ? `&start=${start}` : ''}`);
+      const page = body.data?.reportData?.report?.events;
+      if (!page) break;
+      events.push(...page.data);
+      start = page.nextPageTimestamp;
+    } while (start);
+    applyPhaseMarkers(report, events);
+  } catch {
+    // 只影響階段顯示，分析照樣能做
+  }
 }
 
 async function runAnalysis(code, token) {

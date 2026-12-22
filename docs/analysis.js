@@ -169,7 +169,8 @@ function summarizePull(fight, segments, deaths) {
           intermission: fight.lastPhaseIsIntermission,
           boss: fight.bossPercentage,
           pct: fight.fightPercentage,
-          depth: 0,
+          // 打到哪個階段優先，同一階段再比血量（FFLogs 的 fightPercentage 在階段判斷失敗時不可靠）
+          depth: fight.lastPhase ?? 0,
         },
     stages,
     visits: stageVisits(fight, segments),
@@ -330,6 +331,49 @@ export function summarizeDungeonBoss(boss, threshold = 0) {
     nearKills,
     bestHp: known.length ? Math.min(...known.map((a) => a.hp)) : null,
   };
+}
+
+// ---------- FFLogs 沒判斷出階段時，自己用 Boss 的招式判斷 ----------
+//
+// 繁中服的 report 在 FFLogs 上有時完全沒有階段切換（絕巴哈每一場都記成 P1），
+// 改用「某個階段第一次出現的招式」推回階段開始的時間。offset 是那招通常在階段開始後幾毫秒出現，
+// 用國際服有正常階段資料的 4 場通關比對出來（誤差 0.3 秒以內）
+const PHASE_MARKERS = {
+  // 絕巴哈：奈爾、至尊巴哈、雙塔尼亞再出現、重生的巴哈
+  1073: [
+    { phase: 2, ability: 9921, offset: 0 },
+    { phase: 3, ability: 9940, offset: 6100 },
+    { phase: 4, ability: 9960, offset: 0 },
+    { phase: 5, ability: 9991, offset: 5800 },
+  ],
+};
+
+// 需要自己判斷階段的招式 id；不需要的話回傳空陣列
+export function phaseMarkerAbilities(report) {
+  const encounters = new Set(
+    (report.fights ?? []).filter((f) => PHASE_MARKERS[f.encounterID] && !(f.phaseTransitions?.length > 1)).map((f) => f.encounterID)
+  );
+  return [...encounters].flatMap((id) => PHASE_MARKERS[id].map((m) => m.ability));
+}
+
+// events 是 Worker 的 /phase-events 拿回來的施法事件（含 fight 欄位），直接改寫 report.fights 的階段資料
+export function applyPhaseMarkers(report, events) {
+  for (const fight of report.fights ?? []) {
+    const markers = PHASE_MARKERS[fight.encounterID];
+    if (!markers || fight.phaseTransitions?.length > 1) continue;
+    const transitions = [{ id: 1, startTime: fight.startTime }];
+    for (const m of markers) {
+      const first = events.find((e) => e.fight === fight.id && e.abilityGameID === m.ability);
+      // 階段一定依序出現，前一個階段沒出現就不會有下一個
+      if (!first || transitions.at(-1).id !== m.phase - 1) break;
+      transitions.push({ id: m.phase, startTime: Math.max(transitions.at(-1).startTime, first.timestamp - m.offset) });
+    }
+    fight.phaseTransitions = transitions;
+    fight.lastPhase = transitions.at(-1).id;
+    fight.lastPhaseIsIntermission = false;
+    // 這種 report 的 bossPercentage 是第一階段 Boss 的血量，進到後面的階段就沒有意義了
+    if (fight.lastPhase > 1) fight.bossPercentage = null;
+  }
 }
 
 // 從貼上的網址或代碼取出 report code

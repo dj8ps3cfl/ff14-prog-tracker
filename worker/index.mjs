@@ -8,6 +8,8 @@
 //                                         角色在某副本的每一場 pull，依開打時間新到舊，每頁 100 筆
 //   GET /analyze?code=<report code>       團滅分析用：把 FFLogs 上這份 report 的場次與死亡紀錄原樣轉給網頁，
 //                                         分析在瀏覽器做（免費方案的 Worker 每次只有 10 毫秒 CPU，解析不了大 report）
+//   GET /phase-events?code=<report code>&a=<招式 id,...>[&start=<上一頁的 nextPageTimestamp>]
+//                                         FFLogs 沒判斷出階段時，網頁用這些招式的施法時間自己判斷
 //   GET /video?id=<YouTube 影片 id>        影片復盤用：直播存檔的實際開播時間（不是直播的話是 null）
 import config from '../config/tracked.json';
 import { jobName, serverCode, serverName } from '../shared/codes.mjs';
@@ -320,6 +322,22 @@ async function video(db, params, env) {
   return json({ actualStartTime: item.liveStreamingDetails?.actualStartTime ?? null });
 }
 
+// 整份 report 裡敵人施放這幾招的紀錄，事件很少，一頁就夠（超過時網頁會用 nextPageTimestamp 再查）
+async function phaseEvents(db, params, env) {
+  const code = params.get('code') ?? '';
+  const abilities = (params.get('a') ?? '').split(',');
+  if (!abilities.length || abilities.length > 10 || abilities.some((a) => !/^\d{1,7}$/.test(a))) {
+    return json({ error: '招式清單格式不對' }, 400);
+  }
+  const start = Number(params.get('start')) || 0;
+  const refused = await analyzeGuard(code, env);
+  if (refused) return refused;
+  const query = `query ($code: String) { reportData { report(code: $code) {
+    events(startTime: ${start}, endTime: 100000000000, dataType: Casts, hostilityType: Enemies,
+      filterExpression: "ability.id in (${abilities.join(',')})", limit: 10000) { data nextPageTimestamp } } } }`;
+  return forward(await fflogsRequest(env, query, { code }));
+}
+
 const ROUTES = {
   '/analyze': analyze,
   '/boss-hp': bossHp,
@@ -328,6 +346,7 @@ const ROUTES = {
   '/player': player,
   '/pulls': pulls,
   '/video': video,
+  '/phase-events': phaseEvents,
 };
 
 // GitHub 自己的排程不準時（新 repo 常常完全不觸發），改由 Cloudflare Cron Trigger 每 30 分鐘
